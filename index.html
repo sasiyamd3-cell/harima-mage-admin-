@@ -123,8 +123,8 @@
       <h3>Configure Your 10 App Links</h3>
       <div id="appsInputs" class="apps-form"></div>
       <div class="actions">
-        <button id="saveAppsBtn" type="button">Save 10 Links</button>
-        <button id="resetAppsBtn" class="secondary" type="button">Clear Links</button>
+        <button id="saveAppsBtn" type="button">Save 10 Links (Local)</button>
+        <button id="resetAppsBtn" class="secondary" type="button">Reset to Backend Defaults</button>
       </div>
     </div>
 
@@ -171,7 +171,15 @@
     const DEFAULT_PASS = 'sasinda123';
     const DEFAULT_APPS = [
       'https://miy-1-7f62e38edf99.herokuapp.com',
-      '', '', '', '', '', '', '', '', ''
+      'https://miy-2-f0e2b58424c5.herokuapp.com',
+      'https://miy-3-14860214841f.herokuapp.com',
+      'https://miy-4-31954e38cdf9.herokuapp.com',
+      'https://miy-5-405d853eecf8.herokuapp.com',
+      'https://miy-6-1aa73bdf1389.herokuapp.com',
+      'https://miy-7-25dda6573dc7.herokuapp.com',
+      'https://miy-8-7f11677e04e5.herokuapp.com',
+      'https://miy-9-4f640b6f64a4.herokuapp.com',
+      'https://miy-10-e22c388b59cf.herokuapp.com'
     ];
 
     const tokenInput = document.getElementById('tokenInput');
@@ -184,6 +192,7 @@
 
     tokenInput.value = localStorage.getItem('miyora_hub_pass') || DEFAULT_PASS;
 
+    let activeAppsList = [...DEFAULT_APPS];
     let cachedAppsData = [];
     let selectedAppIndex = 0;
 
@@ -204,17 +213,44 @@
       return String(u || '').trim().replace(/\/+$/, '');
     }
 
-    function getSavedApps() {
+    function normalize10(arr) {
+      const out = new Array(10).fill('');
+      if (Array.isArray(arr)) {
+        for (let i = 0; i < 10; i++) {
+          out[i] = cleanUrl(arr[i] || '');
+        }
+      }
+      return out;
+    }
+
+    async function resolveAppsList() {
+      // 1. Backend /api/hub-apps එකෙන් ලින්ක්ස් ගන්න උත්සාහ කරනවා
+      try {
+        const r = await fetch('/api/hub-apps', { cache: 'no-store' });
+        if (r.ok) {
+          const j = await r.json();
+          if (Array.isArray(j.apps) && j.apps.some(Boolean)) {
+            const backendList = normalize10(j.apps);
+            localStorage.setItem('miyora_10_apps', JSON.stringify(backendList));
+            return backendList;
+          }
+        }
+      } catch {}
+
+      // 2. LocalStorage වල තියෙනවා නම් ගන්නවා
       try {
         const raw = JSON.parse(localStorage.getItem('miyora_10_apps') || 'null');
-        if (Array.isArray(raw) && raw.length === 10) return raw;
+        if (Array.isArray(raw) && raw.some(Boolean)) {
+          return normalize10(raw);
+        }
       } catch {}
-      return [...DEFAULT_APPS];
+
+      // 3. Fallback DEFAULT_APPS
+      return normalize10(DEFAULT_APPS);
     }
 
     function renderAppInputs() {
-      const list = getSavedApps();
-      appsInputs.innerHTML = list.map((url, i) => (
+      appsInputs.innerHTML = activeAppsList.map((url, i) => (
         '<div class="app-row-input">' +
           '<label>App ' + String(i + 1).padStart(2, '0') + ' URL</label>' +
           '<input type="url" class="js-app-url" data-idx="' + i + '" value="' + esc(url) + '" placeholder="https://app-' + (i + 1) + '.herokuapp.com" />' +
@@ -294,10 +330,11 @@
       tokenInput.value = pass;
       localStorage.setItem('miyora_hub_pass', pass);
 
-      const urls = getSavedApps();
+      activeAppsList = await resolveAppsList();
+      renderAppInputs();
       showBanner('Checking 10 apps...', false);
 
-      const results = await Promise.all(urls.map((u, i) => fetchOneApp(u, i, pass)));
+      const results = await Promise.all(activeAppsList.map((u, i) => fetchOneApp(u, i, pass)));
       cachedAppsData = results;
 
       let totalAll = 0;
@@ -353,17 +390,18 @@
         const idx = Number(inp.getAttribute('data-idx'));
         if (idx >= 0 && idx < 10) list[idx] = cleanUrl(inp.value);
       });
+      activeAppsList = list;
       localStorage.setItem('miyora_10_apps', JSON.stringify(list));
       appsEditorCard.style.display = 'none';
       showBanner('Saved 10 app links!', false);
       loadAllApps();
     });
 
-    document.getElementById('resetAppsBtn').addEventListener('click', () => {
-      const empty = new Array(10).fill('');
-      localStorage.setItem('miyora_10_apps', JSON.stringify(empty));
-      renderAppInputs();
-      showBanner('Cleared saved app links.', false);
+    document.getElementById('resetAppsBtn').addEventListener('click', async () => {
+      localStorage.removeItem('miyora_10_apps');
+      activeAppsList = normalize10(DEFAULT_APPS);
+      await loadAllApps();
+      showBanner('Reset to backend/default 10 app links.', false);
     });
 
     appsTableBody.addEventListener('click', (e) => {
@@ -404,7 +442,6 @@
       }
     });
 
-    renderAppInputs();
     loadAllApps();
   </script>
 </body>
