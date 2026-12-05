@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MIYORA MD — 10-App Multi Hub Panel</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #070b14;
+      color: #e5e7eb;
+      margin: 0;
+      padding: 20px;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .header h1 { margin: 0; font-size: 22px; color: #f9fafb; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input, button {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid #1f2937;
+      background: #111827;
+      color: #fff;
+      font-size: 14px;
+    }
+    button {
+      cursor: pointer;
+      background: #2563eb;
+      border-color: #2563eb;
+      font-weight: 600;
+    }
+    button:hover { filter: brightness(1.08); }
+    button.secondary { background: #1f2937; border-color: #374151; }
+    button.danger { background: #dc2626; border-color: #dc2626; padding: 6px 10px; font-size: 12px; }
+    button.sm { padding: 6px 10px; font-size: 12px; }
+
+    .banner {
+      display: none;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+    .banner.ok { display: block; background: #052e16; border: 1px solid #16a34a; color: #bbf7d0; }
+    .banner.err { display: block; background: #450a0a; border: 1px solid #dc2626; color: #fecaca; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    .card h3 { margin: 0 0 12px 0; font-size: 16px; }
+    .stat-label { font-size: 12px; color: #9ca3af; }
+    .stat-val { font-size: 28px; font-weight: 700; color: #60a5fa; margin-top: 6px; }
+
+    .apps-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .app-row-input { display: flex; flex-direction: column; gap: 4px; }
+    .app-row-input label { font-size: 12px; color: #9ca3af; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #1f2937; }
+    .on { color: #34d399; font-weight: 600; }
+    .off { color: #f87171; font-weight: 600; }
+    .muted { color: #9ca3af; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <h1>MIYORA MD — 10-App Bot Count Hub</h1>
+      <div class="controls">
+        <input id="tokenInput" type="text" placeholder="Admin Password" />
+        <button id="loadBtn" type="button">Load All 10 Apps</button>
+        <button id="toggleAppsBtn" class="secondary" type="button">Edit App Links (10)</button>
+      </div>
+    </div>
+
+    <div id="banner" class="banner"></div>
+
+    <div class="stats-grid">
+      <div class="card">
+        <div class="stat-label">Total All Count (10 Apps)</div>
+        <div id="totalAll" class="stat-val">0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Total Online Sessions</div>
+        <div id="totalOnline" class="stat-val">0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Total Logged-in Bots</div>
+        <div id="totalLoggedIn" class="stat-val">0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Reachable Apps</div>
+        <div id="reachableApps" class="stat-val">0 / 10</div>
+      </div>
+    </div>
+
+    <div id="appsEditorCard" class="card" style="display: none;">
+      <h3>Configure Your 10 App Links</h3>
+      <div id="appsInputs" class="apps-form"></div>
+      <div class="actions">
+        <button id="saveAppsBtn" type="button">Save 10 Links</button>
+        <button id="resetAppsBtn" class="secondary" type="button">Clear Links</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Apps Breakdown (10 Apps)</h3>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>App</th>
+              <th>URL</th>
+              <th>Status</th>
+              <th>All</th>
+              <th>Online</th>
+              <th>Logged-in</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="appsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 id="botsTitle">Bots List (Selected App)</h3>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Owner</th>
+              <th>Status</th>
+              <th>Mode</th>
+              <th>Prefix</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="botsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_PASS = 'sasinda123';
+    const DEFAULT_APPS = [
+      'https://miy-1-7f62e38edf99.herokuapp.com',
+      '', '', '', '', '', '', '', '', ''
+    ];
+
+    const tokenInput = document.getElementById('tokenInput');
+    const banner = document.getElementById('banner');
+    const appsInputs = document.getElementById('appsInputs');
+    const appsEditorCard = document.getElementById('appsEditorCard');
+    const appsTableBody = document.getElementById('appsTableBody');
+    const botsTableBody = document.getElementById('botsTableBody');
+    const botsTitle = document.getElementById('botsTitle');
+
+    tokenInput.value = localStorage.getItem('miyora_hub_pass') || DEFAULT_PASS;
+
+    let cachedAppsData = [];
+    let selectedAppIndex = 0;
+
+    function showBanner(msg, isErr) {
+      banner.className = 'banner ' + (isErr ? 'err' : 'ok');
+      banner.textContent = msg;
+    }
+
+    function esc(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function cleanUrl(u) {
+      return String(u || '').trim().replace(/\/+$/, '');
+    }
+
+    function getSavedApps() {
+      try {
+        const raw = JSON.parse(localStorage.getItem('miyora_10_apps') || 'null');
+        if (Array.isArray(raw) && raw.length === 10) return raw;
+      } catch {}
+      return [...DEFAULT_APPS];
+    }
+
+    function renderAppInputs() {
+      const list = getSavedApps();
+      appsInputs.innerHTML = list.map((url, i) => (
+        '<div class="app-row-input">' +
+          '<label>App ' + String(i + 1).padStart(2, '0') + ' URL</label>' +
+          '<input type="url" class="js-app-url" data-idx="' + i + '" value="' + esc(url) + '" placeholder="https://app-' + (i + 1) + '.herokuapp.com" />' +
+        '</div>'
+      )).join('');
+    }
+
+    function renderBotsForApp(idx) {
+      selectedAppIndex = idx;
+      const appObj = cachedAppsData[idx];
+      if (!appObj) {
+        botsTitle.textContent = 'Bots List';
+        botsTableBody.innerHTML = '<tr><td colspan="5" class="muted">No app selected</td></tr>';
+        return;
+      }
+      botsTitle.textContent = 'Bots List — ' + appObj.label + ' (' + (appObj.url || 'No URL') + ')';
+      const bots = appObj.bots || [];
+      botsTableBody.innerHTML = bots.length
+        ? bots.map(b => (
+            '<tr>' +
+              '<td>' + esc(b.ownerNumber) + '</td>' +
+              '<td class="' + (b.isOnline ? 'on' : 'off') + '">' + (b.isOnline ? 'ONLINE' : 'OFFLINE') + '</td>' +
+              '<td>' + esc(b.mode || 'public') + '</td>' +
+              '<td>' + esc(b.prefix || '.') + '</td>' +
+              '<td><div class="actions">' +
+                '<button type="button" class="secondary js-bot-restart" data-app-idx="' + idx + '" data-owner="' + esc(b.ownerNumber) + '">Restart</button>' +
+                '<button type="button" class="danger js-bot-delete" data-app-idx="' + idx + '" data-owner="' + esc(b.ownerNumber) + '">Delete</button>' +
+              '</div></td>' +
+            '</tr>'
+          )).join('')
+        : '<tr><td colspan="5" class="muted">No bots returned for this app</td></tr>';
+    }
+
+    async function fetchOneApp(url, idx, pass) {
+      const label = 'App ' + String(idx + 1).padStart(2, '0');
+      const base = cleanUrl(url);
+      if (!base) {
+        return {
+          idx, label, url: '', configured: false, reachable: false,
+          error: 'Not set', allCount: 0, onlineSessionCount: 0, loggedInBotsCount: 0, bots: []
+        };
+      }
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 8000);
+        const res = await fetch(base + '/api/admin/overview', {
+          headers: { 'x-admin-token': pass },
+          signal: ctrl.signal
+        });
+        clearTimeout(t);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return {
+            idx, label, url: base, configured: true, reachable: false,
+            error: data.error || ('HTTP ' + res.status),
+            allCount: 0, onlineSessionCount: 0, loggedInBotsCount: 0, bots: []
+          };
+        }
+        return {
+          idx, label, url: base, configured: true, reachable: true, error: '',
+          allCount: Number(data.allCount || 0),
+          onlineSessionCount: Number(data.onlineSessionCount || 0),
+          loggedInBotsCount: Number(data.loggedInBotsCount || 0),
+          bots: Array.isArray(data.bots) ? data.bots : []
+        };
+      } catch (err) {
+        return {
+          idx, label, url: base, configured: true, reachable: false,
+          error: err.message || 'Unreachable',
+          allCount: 0, onlineSessionCount: 0, loggedInBotsCount: 0, bots: []
+        };
+      }
+    }
+
+    async function loadAllApps() {
+      const pass = (tokenInput.value || '').trim() || DEFAULT_PASS;
+      tokenInput.value = pass;
+      localStorage.setItem('miyora_hub_pass', pass);
+
+      const urls = getSavedApps();
+      showBanner('Checking 10 apps...', false);
+
+      const results = await Promise.all(urls.map((u, i) => fetchOneApp(u, i, pass)));
+      cachedAppsData = results;
+
+      let totalAll = 0;
+      let totalOnline = 0;
+      let totalLoggedIn = 0;
+      let reachableCount = 0;
+      let configuredCount = 0;
+
+      for (const r of results) {
+        if (r.configured) configuredCount++;
+        if (r.reachable) {
+          reachableCount++;
+          totalAll += r.allCount;
+          totalOnline += r.onlineSessionCount;
+          totalLoggedIn += r.loggedInBotsCount;
+        }
+      }
+
+      document.getElementById('totalAll').textContent = totalAll;
+      document.getElementById('totalOnline').textContent = totalOnline;
+      document.getElementById('totalLoggedIn').textContent = totalLoggedIn;
+      document.getElementById('reachableApps').textContent = reachableCount + ' / ' + configuredCount;
+
+      appsTableBody.innerHTML = results.map(r => (
+        '<tr>' +
+          '<td><strong>' + r.label + '</strong></td>' +
+          '<td class="muted">' + (r.url ? esc(r.url) : 'Not configured') + '</td>' +
+          '<td class="' + (r.reachable ? 'on' : 'off') + '">' + (r.reachable ? 'ONLINE' : esc(r.error || 'OFFLINE')) + '</td>' +
+          '<td>' + r.allCount + '</td>' +
+          '<td>' + r.onlineSessionCount + '</td>' +
+          '<td>' + r.loggedInBotsCount + '</td>' +
+          '<td><button type="button" class="secondary sm js-view-bots" data-idx="' + r.idx + '">View Bots</button></td>' +
+        '</tr>'
+      )).join('');
+
+      const firstReachable = results.findIndex(r => r.reachable);
+      renderBotsForApp(firstReachable >= 0 ? firstReachable : 0);
+
+      showBanner('Updated from apps at ' + new Date().toLocaleTimeString(), false);
+    }
+
+    document.getElementById('loadBtn').addEventListener('click', loadAllApps);
+
+    document.getElementById('toggleAppsBtn').addEventListener('click', () => {
+      renderAppInputs();
+      appsEditorCard.style.display = appsEditorCard.style.display === 'none' ? 'block' : 'none';
+    });
+
+    document.getElementById('saveAppsBtn').addEventListener('click', () => {
+      const inputs = Array.from(document.querySelectorAll('.js-app-url'));
+      const list = new Array(10).fill('');
+      inputs.forEach(inp => {
+        const idx = Number(inp.getAttribute('data-idx'));
+        if (idx >= 0 && idx < 10) list[idx] = cleanUrl(inp.value);
+      });
+      localStorage.setItem('miyora_10_apps', JSON.stringify(list));
+      appsEditorCard.style.display = 'none';
+      showBanner('Saved 10 app links!', false);
+      loadAllApps();
+    });
+
+    document.getElementById('resetAppsBtn').addEventListener('click', () => {
+      const empty = new Array(10).fill('');
+      localStorage.setItem('miyora_10_apps', JSON.stringify(empty));
+      renderAppInputs();
+      showBanner('Cleared saved app links.', false);
+    });
+
+    appsTableBody.addEventListener('click', (e) => {
+      const btn = e.target.closest('.js-view-bots');
+      if (!btn) return;
+      renderBotsForApp(Number(btn.getAttribute('data-idx')));
+    });
+
+    botsTableBody.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const appIdx = Number(btn.getAttribute('data-app-idx'));
+      const owner = btn.getAttribute('data-owner');
+      const appObj = cachedAppsData[appIdx];
+      if (!appObj || !appObj.url || !owner) return;
+
+      const pass = (tokenInput.value || '').trim() || DEFAULT_PASS;
+      const isRestart = btn.classList.contains('js-bot-restart');
+      const isDelete = btn.classList.contains('js-bot-delete');
+      if (!isRestart && !isDelete) return;
+      if (isDelete && !window.confirm('Delete session ' + owner + ' from ' + appObj.label + '?')) return;
+
+      try {
+        btn.disabled = true;
+        const endpoint = isRestart
+          ? (appObj.url + '/api/admin/bot/' + encodeURIComponent(owner) + '/restart')
+          : (appObj.url + '/api/admin/bot/' + encodeURIComponent(owner));
+        const method = isRestart ? 'POST' : 'DELETE';
+        const res = await fetch(endpoint, { method, headers: { 'x-admin-token': pass } });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+        showBanner(data.message || 'Done!', false);
+        setTimeout(loadAllApps, 800);
+      } catch (err) {
+        showBanner('Action failed: ' + err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    renderAppInputs();
+    loadAllApps();
+  </script>
+</body>
+</html>
